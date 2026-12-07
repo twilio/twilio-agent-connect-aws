@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
+from pydantic import ValidationError
 from tac import TAC
 from tac.core.logging import get_logger
 
@@ -19,6 +20,13 @@ if TYPE_CHECKING:
     from tac.channels.voice import VoiceChannel
 
 logger = get_logger(__name__)
+
+
+def _describe_validation_error(error: ValidationError) -> str:
+    """Each failing field's location and message, without the input value."""
+    return "; ".join(
+        f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}" for err in error.errors()
+    )
 
 
 class TACAgentCoreWebSocketAdapter:
@@ -168,6 +176,13 @@ class TACAgentCoreApp:
         """Hand one webhook to one channel; a failure there can't sink the others."""
         try:
             await channel.process_webhook(webhook_data, idempotency_token)
+        except ValidationError as e:
+            # Its message and traceback repeat the payload: message text and addresses.
+            logger.error(
+                "Invalid webhook payload for channel",
+                channel=channel.get_channel_name(),
+                error=_describe_validation_error(e),
+            )
         except Exception as e:
             logger.error(
                 "Error processing webhook in channel",
