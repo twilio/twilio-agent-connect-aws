@@ -65,6 +65,7 @@ class TestTwilioSignatureValidator:
                 "Content-Type": "application/json",
             },
             "rawPath": "/webhook",
+            "rawQueryString": "bodySHA256=abc",
             "body": "{}",
         }
 
@@ -213,6 +214,7 @@ class TestTwilioSignatureValidator:
                 "content-type": "application/json",
             },
             "rawPath": "/webhook",
+            "rawQueryString": "bodySHA256=abc",
             "body": '{"test": "data"}',
         }
 
@@ -268,6 +270,7 @@ class TestTwilioSignatureValidator:
                 "content-type": None,  # None value
             },
             "rawPath": "/webhook",
+            "rawQueryString": "bodySHA256=abc",
             "body": "test",
         }
 
