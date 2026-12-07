@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from tac.channels.voice import VoiceChannel
 from tac.core.logging import get_logger
 from tac.models.session import ConversationSession
+from tac.models.voice import InterruptMessage
 
 if TYPE_CHECKING:
     from websockets.client import WebSocketClientProtocol
@@ -167,7 +168,7 @@ async def handle_conversation_ended(
 async def handle_interrupt(
     agent_connections: dict[str, WebSocketClientProtocol],
     context: ConversationSession,
-    interrupt_data: dict[str, Any],
+    interrupt_data: InterruptMessage,
 ) -> None:
     """
     Forward interrupt to agent via WebSocket.
