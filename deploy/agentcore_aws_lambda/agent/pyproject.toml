@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "AgentCore Runtime Application using Strands SDK"
 requires-python = ">=3.10"
 dependencies = [
-    "strands-agents >= 1.40.0",
+    "strands-agents >= 1.48.0",
     "twilio-agent-connect-aws[agentcore,server]>=2.0.1,<3",
 ]
 
