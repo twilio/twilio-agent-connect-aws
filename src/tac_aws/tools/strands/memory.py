@@ -6,20 +6,23 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from tac.context.memory import MemoryClient
+    from tac.models.session import ConversationSession
 
 
-def create_memory_tool(memory_client: MemoryClient) -> Any:
+def create_memory_tool(memory_client: MemoryClient, session: ConversationSession) -> Any:
     """
-    Create a Strands tool for retrieving Twilio Memory data.
+    Create a Strands tool for retrieving Twilio Memory data for one conversation.
 
-    This tool enables Strands agents to retrieve conversation memories, including
-    observations, summaries, and session history from Twilio Memory Service.
+    The tool reads memories for the session's profile only. The model supplies the
+    search query, never the profile, so a prompt can't reach another profile's
+    memories. Create one tool per conversation, for example in a Strands agent factory.
 
     Uses the Strands @tool decorator pattern for automatic metadata extraction
     and proper tool registration.
 
     Args:
         memory_client: Configured TAC MemoryClient instance
+        session: Current conversation session; its profile_id is the profile searched
 
     Returns:
         DecoratedFunctionTool configured for memory retrieval
@@ -30,43 +33,40 @@ def create_memory_tool(memory_client: MemoryClient) -> Any:
         from tac_aws.tools.strands import create_memory_tool
 
         tac = TAC(config=TACConfig.from_env())
-        memory_tool = create_memory_tool(tac.memora_client)
 
-        # Add to Strands agent
-        agent = Agent(
-            model="amazon.nova-pro-v1:0",
-            system_prompt="You are helpful.",
-            tools=[memory_tool],
-        )
+
+        def agent_factory(session: ConversationSession) -> Agent:
+            return Agent(
+                model="amazon.nova-pro-v1:0",
+                system_prompt="You are helpful.",
+                tools=[create_memory_tool(tac.conversation_memory_client, session)],
+            )
         ```
     """
     from strands import tool
 
-    @tool
-    async def retrieve_twilio_memory(
-        profile_id: str,
-        conversation_id: str | None = None,
-        query: str | None = None,
-    ) -> dict:
-        """
-        Retrieves conversation memories from Twilio Memory Service.
+    profile_id = session.profile_id
 
-        Returns observations, summaries, and session history for a given profile.
-        Supports semantic search with optional query parameter.
+    @tool
+    async def retrieve_twilio_memory(query: str) -> dict:
+        """
+        Search and retrieve relevant memories for the current profile.
+
+        Performs semantic search across the user's conversation history, observations,
+        and summaries to find contextually relevant information.
 
         Args:
-            profile_id: Profile ID in Twilio Type ID (TTID) format (e.g., prof_*)
-            conversation_id: Optional conversation ID in TTID format (e.g., conv_*) to filter memories
-            query: Optional semantic search query for finding relevant memories (max 1024 characters)
+            query: What to search for in the user's memory (e.g., "preferences about food",
+                   "previous complaints"), max 1024 characters
 
         Returns:
             Dictionary containing memory data with observations, summaries, sessions, and metadata
         """
+        if not profile_id:
+            raise ValueError("Failed to retrieve memory: this conversation has no profile")
         try:
-            # Call TAC MemoryClient
             memory_response = await memory_client.retrieve_memory(
                 profile_id=profile_id,
-                conversation_id=conversation_id,
                 query=query,
             )
 
