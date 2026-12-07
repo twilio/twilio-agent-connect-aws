@@ -9,9 +9,13 @@ Endpoints:
 import os
 
 from credentials import fetch_twilio_auth_token
+from tac.core.logging import setup_logging
 from tac.models.voice import TwiMLOptions
 
 from tac_aws.proxy import AgentCoreLambdaProxy
+
+# TAC isn't constructed here, so install the SDK's scrubbing log formatters directly.
+setup_logging(log_level=os.environ.get("TWILIO_LOG_LEVEL", "INFO"), log_format="json")
 
 # Environment variables
 AGENTCORE_RUNTIME_ARN = os.environ["AGENTCORE_RUNTIME_ARN"]
