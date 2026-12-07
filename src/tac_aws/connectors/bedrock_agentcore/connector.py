@@ -15,6 +15,7 @@ from tac.core.logging import get_logger
 from tac.core.tac import TAC
 from tac.models.session import ConversationSession
 from tac.models.tac import TACMemoryResponse
+from tac.models.voice import InterruptMessage
 
 from tac_aws._version import __version__ as _tac_aws_version
 from tac_aws.connectors.channels import ConnectorChannels
@@ -287,7 +288,7 @@ class BedrockAgentCoreConnector:
         await websocket.handle_conversation_ended(self.agent_connections, context)
 
     async def _handle_interrupt(
-        self, context: ConversationSession, interrupt_data: dict[str, Any]
+        self, context: ConversationSession, interrupt_data: InterruptMessage
     ) -> None:
         """
         Forward interrupt to agent via WebSocket.
