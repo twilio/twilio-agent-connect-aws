@@ -130,8 +130,7 @@ async def stream_from_websocket(agent_ws: WebSocketClientProtocol) -> AsyncGener
                     break
 
             elif msg_type == "error":
-                error_msg = data.get("message", "Unknown error from agent")
-                logger.error(f"Agent error: {error_msg}")
+                logger.error("Agent sent an error")
                 break
 
         except json.JSONDecodeError:

@@ -163,6 +163,10 @@ module = "boto3"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+module = "botocore.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = "mypy_boto3_bedrock_agent_runtime.*"
 ignore_missing_imports = true
 
