@@ -84,7 +84,7 @@ class TwilioSignatureValidator:
         is_valid: bool = bool(self.request_validator.validate(url, validation_data, signature))
 
         if not is_valid:
-            logger.warning(f"Invalid Twilio signature for URL: {url}")
+            logger.warning(f"Invalid Twilio signature for URL: {url.split('?', 1)[0]}")
 
         return is_valid
 

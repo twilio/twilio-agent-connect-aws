@@ -24,7 +24,7 @@ app = BedrockAgentCoreApp()
 async def invoke(payload: dict[str, Any]) -> AsyncGenerator[dict[str, Any], None]:
     """HTTP streaming entrypoint - yields tokens for streaming response"""
     user_message = payload.get("prompt", "Hello")
-    logger.info(f"HTTP invocation with message: {user_message[:50]}...")
+    logger.info("HTTP invocation received")
 
     # Stream response token by token
     async for chunk in agent.stream_async(user_message):
@@ -57,7 +57,7 @@ async def websocket_handler(websocket: Any, context: Any) -> None:
                 if memory_context:
                     user_message = f"{memory_context}\n\nUser: {user_message}"
 
-                logger.info(f"Processing voice prompt: {user_message[:50]}...")
+                logger.info("Processing voice prompt")
 
                 # Stream tokens back via WebSocket
                 try:
