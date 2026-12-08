@@ -8,7 +8,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError, field_validator
 
 from tac_aws.connectors.bedrock_agentcore.websocket import stream_from_websocket
 
@@ -124,18 +124,22 @@ def _assert_no_content(caplog: pytest.LogCaptureFixture) -> str:
 
 
 def _lambda_proxy(**kwargs: Any) -> Any:
+    from unittest.mock import patch
+
     proxy_module = pytest.importorskip("tac_aws.proxy")
-    proxy = proxy_module.AgentCoreLambdaProxy(
-        agentcore_runtime_arn="arn:aws:bedrock:us-east-1:123456789012:runtime/test",
-        conversation_configuration_id="test-config",
-        twilio_auth_token="test_token",
-        aws_region="us-east-1",
-        **kwargs,
-    )
+    with (
+        patch("tac_aws.proxy.agentcore_lambda.boto3.client"),
+        patch("tac_aws.proxy.agentcore_lambda.AgentCoreRuntimeClient") as runtime_client,
+    ):
+        runtime_client.return_value.generate_presigned_url.return_value = "wss://presigned.test/ws"
+        proxy = proxy_module.AgentCoreLambdaProxy(
+            agentcore_runtime_arn="arn:aws:bedrock:us-east-1:123456789012:runtime/test",
+            conversation_configuration_id="test-config",
+            twilio_auth_token="test_token",
+            aws_region="us-east-1",
+            **kwargs,
+        )
     proxy.signature_validator.validate = MagicMock(return_value=True)
-    proxy.agent_core_client = MagicMock()
-    proxy.agentcore_runtime_client = MagicMock()
-    proxy.agentcore_runtime_client.generate_presigned_url.return_value = "wss://presigned.test/ws"
     return proxy
 
 
@@ -243,6 +247,78 @@ async def test_failed_agent_call_logs_no_message_or_response_content(
 
     logged = _assert_no_content(tac_logs)
     assert "status 400, error code ValidationException" in logged
+
+
+class _EchoingModel(BaseModel):
+    numbers: dict[str, int]
+    caller: str
+
+    @field_validator("caller")
+    @classmethod
+    def _reject(cls, value: str) -> str:
+        raise ValueError(f"unknown caller {value}")
+
+
+def test_validation_description_leaves_out_validator_messages_and_dict_keys() -> None:
+    from tac_aws._errors import describe_error
+
+    with pytest.raises(ValidationError) as excinfo:
+        _EchoingModel.model_validate({"numbers": {PHONE: SENTINEL}, "caller": SENTINEL})
+
+    description = describe_error(excinfo.value)
+    assert SENTINEL not in description
+    assert PHONE not in description
+    assert "numbers.*: Input should be a valid integer" in description
+    assert "caller: value_error" in description
+
+
+def test_traceback_of_a_wrapped_aws_error_is_not_logged() -> None:
+    from tac_aws._errors import traceback_is_safe
+
+    def wrapped(*, explicit: bool) -> BaseException:
+        try:
+            try:
+                raise _client_error("InvokeAgentRuntime")
+            except Exception as e:
+                if explicit:
+                    raise RuntimeError("Agent invocation failed") from e
+                raise RuntimeError("Agent invocation failed")  # noqa: B904
+        except RuntimeError as outer:
+            return outer
+
+    assert traceback_is_safe(wrapped(explicit=True)) is False
+    assert traceback_is_safe(wrapped(explicit=False)) is False
+    assert traceback_is_safe(RuntimeError("Agent invocation failed")) is True
+
+
+async def test_failed_agent_call_wrapping_an_aws_error_logs_no_response_content(
+    tac_logs: pytest.LogCaptureFixture, mock_tac: MagicMock
+) -> None:
+    from unittest.mock import patch
+
+    from tac.models.session import ConversationSession
+
+    from tac_aws.connectors import BedrockAgentCoreConnector
+
+    def invoke(*_: Any, **__: Any) -> Any:
+        try:
+            raise _client_error("InvokeAgentRuntime")
+        except Exception as e:
+            raise RuntimeError("Agent invocation failed") from e
+
+    session = ConversationSession(conversation_id="conv_1", profile_id="prof_1", channel="SMS")
+    with (
+        patch("tac_aws.connectors.channels.VoiceChannel"),
+        patch("tac_aws.connectors.channels.SMSChannel") as sms_channel,
+    ):
+        sms_channel.return_value.send_response = AsyncMock()
+        connector = BedrockAgentCoreConnector(tac=mock_tac, runtime={"http": invoke})
+        await connector._handle_message(
+            user_message=f"{SENTINEL} {PHONE}", context=session, memory_response=None
+        )
+
+    logged = _assert_no_content(tac_logs)
+    assert "RuntimeError: Agent invocation failed" in logged
 
 
 async def test_aws_server_logs_through_tac_logger(

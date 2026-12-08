@@ -137,6 +137,11 @@ These tests run in CI with the rest of `make test`:
   - `test_validate_form_encoded_content_type` and `test_validate_json_content_type` (a form body is checked as signed parameters, a JSON body as the raw string), and `test_validate_case_insensitive_headers`.
   - The URL the signature is checked against (the `test_construct_url_*` tests) and the body it covers (the `test_decode_request_body_*` tests, including invalid base64 and non-UTF-8 bodies).
 - **Inbound payload validation** - `tests/test_agentcore_lambda.py` - `TestAgentCoreLambdaProxyTwiML::test_missing_call_sid_returns_400`.
+- **Log hygiene** - `tests/test_log_hygiene.py`:
+  - `test_invalid_webhook_payload_is_not_logged`, `test_invalid_agent_frame_is_not_logged`, `test_agent_error_frame_is_not_logged` and `test_invalid_signature_does_not_log_query_string` (no message text, phone numbers or query strings in logs).
+  - `test_failed_webhook_forward_logs_no_request_or_response_content`, `test_failed_twiml_logs_no_caller_details`, `test_failed_agent_call_logs_no_message_or_response_content` and `test_failed_agent_call_wrapping_an_aws_error_logs_no_response_content` (a failed AWS call logs its operation, status and error code, never the request or response, and no traceback that repeats them).
+  - `test_validation_description_leaves_out_validator_messages_and_dict_keys` and `test_traceback_of_a_wrapped_aws_error_is_not_logged`.
+  - `test_aws_server_logs_through_tac_logger` (log records go through the core SDK's formatters, which mask phone numbers and emails).
 
 New security-relevant behaviour comes with a test listed here.
 
