@@ -14,6 +14,7 @@ from tac_aws.connectors.bedrock_agentcore.websocket import stream_from_websocket
 
 SENTINEL = "sentinel-user-text-4f2a"
 PHONE = "+15558675309"
+KEY = "end_user_secret_key"
 
 
 @pytest.fixture
@@ -263,11 +264,14 @@ def test_validation_description_leaves_out_validator_messages_and_dict_keys() ->
     from tac_aws._errors import describe_error
 
     with pytest.raises(ValidationError) as excinfo:
-        _EchoingModel.model_validate({"numbers": {PHONE: SENTINEL}, "caller": SENTINEL})
+        _EchoingModel.model_validate(
+            {"numbers": {PHONE: SENTINEL, KEY: SENTINEL}, "caller": SENTINEL}
+        )
 
     description = describe_error(excinfo.value)
     assert SENTINEL not in description
     assert PHONE not in description
+    assert KEY not in description
     assert "numbers.*: Input should be a valid integer" in description
     assert "caller: value_error" in description
 
