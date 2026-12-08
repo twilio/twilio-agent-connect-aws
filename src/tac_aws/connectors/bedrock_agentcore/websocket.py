@@ -136,7 +136,7 @@ async def stream_from_websocket(agent_ws: WebSocketClientProtocol) -> AsyncGener
                 break
 
         except json.JSONDecodeError:
-            logger.error("Invalid JSON from agent WebSocket", message=message)
+            logger.error("Invalid JSON from agent WebSocket")
             break
 
 
