@@ -141,6 +141,11 @@ These tests run in CI with the rest of `make test`:
   - `TestLambdaHandlerRejectsUnsigned`: `lambda_handler` answers a tampered, unsigned or `bodySHA256`-less webhook with a 403 without calling `invoke_agent_runtime`, and a tampered voice request with a 403 without issuing a presigned URL.
 - **Memory tool scoping** - `tests/test_memory_tool.py`: `test_model_can_only_pass_query` and `test_profile_from_model_is_ignored` (the Strands memory tool searches only the session's profile, whatever profile the model asks for), and `test_session_without_profile_is_rejected`.
 - **Inbound payload validation** - `tests/test_agentcore_lambda.py` - `TestAgentCoreLambdaProxyTwiML::test_missing_call_sid_returns_400`.
+- **Log hygiene** - `tests/test_log_hygiene.py`:
+  - `test_invalid_webhook_payload_is_not_logged`, `test_invalid_agent_frame_is_not_logged`, `test_agent_error_frame_is_not_logged` and `test_invalid_signature_does_not_log_query_string` (no message text, phone numbers or query strings in logs).
+  - `test_failed_webhook_forward_logs_no_request_or_response_content`, `test_failed_twiml_logs_no_caller_details`, `test_failed_agent_call_logs_no_message_or_response_content` and `test_failed_agent_call_wrapping_an_aws_error_logs_no_response_content` (a failed AWS call logs its operation, status and error code, never the request or response, and no traceback that repeats them).
+  - `test_validation_description_leaves_out_validator_messages_and_dict_keys` and `test_traceback_of_a_wrapped_aws_error_is_not_logged`.
+  - `test_aws_server_logs_through_tac_logger` (log records go through the core SDK's formatters, which mask phone numbers and emails).
 
 New security-relevant behaviour comes with a test listed here.
 

@@ -27,9 +27,9 @@ Usage:
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING
 
+from tac.core.logging import get_logger
 from tac.server import TACFastAPIServer, TACServerConfig
 
 from tac_aws.server.middleware import ALBForwardedHeadersMiddleware
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from tac.channels.messaging import MessagingChannel
     from tac.channels.voice import VoiceChannel
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class TACAWSFastAPIServer(TACFastAPIServer):

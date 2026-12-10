@@ -40,6 +40,8 @@ from tac.channels.voice import generate_twiml
 from tac.core.logging import get_logger
 from tac.models.voice import TwiMLOptions, TwiMLRequest
 
+from tac_aws._errors import describe_error, traceback_is_safe
+
 from .validation import TwilioSignatureValidator
 
 logger = get_logger(__name__)
@@ -246,7 +248,9 @@ class AgentCoreLambdaProxy:
             }
 
         except Exception as e:
-            logger.error(f"Error generating TwiML: {str(e)}", exc_info=True)
+            logger.error(
+                "Error generating TwiML", error=describe_error(e), exc_info=traceback_is_safe(e)
+            )
             return {
                 "statusCode": 500,
                 "headers": {"Content-Type": "application/json"},
@@ -424,7 +428,11 @@ class AgentCoreLambdaProxy:
             }
 
         except Exception as e:
-            logger.error(f"Error forwarding webhook to AgentCore: {str(e)}", exc_info=True)
+            logger.error(
+                "Error forwarding webhook to AgentCore",
+                error=describe_error(e),
+                exc_info=traceback_is_safe(e),
+            )
             return {
                 "statusCode": 500,
                 "headers": {"Content-Type": "application/json"},

@@ -17,6 +17,7 @@ from tac.core.tac import TAC
 from tac.models.session import ConversationSession
 from tac.models.tac import TACMemoryResponse
 
+from tac_aws._errors import describe_error, traceback_is_safe
 from tac_aws._version import __version__ as _tac_aws_version
 from tac_aws.connectors.channels import ConnectorChannels
 
@@ -198,8 +199,8 @@ class StrandsConnector:
             logger.error(
                 "Error processing message",
                 conversation_id=context.conversation_id,
-                error=str(e),
-                exc_info=True,
+                error=describe_error(e),
+                exc_info=traceback_is_safe(e),
             )
             # Send error response
             error_msg = "I encountered an error processing your message. Please try again."
