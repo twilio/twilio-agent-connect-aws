@@ -7,7 +7,7 @@ Handles signature validation for both form-encoded and JSON webhooks.
 import base64
 import binascii
 from typing import TYPE_CHECKING, Any
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qs, parse_qsl
 
 from tac.core.logging import get_logger
 
@@ -45,7 +45,8 @@ class TwilioSignatureValidator:
 
         - Form-encoded: Parses body with blank values preserved
         - JSON with bodySHA256: Validates using body string
-        - Other: Validates using body string
+        - Any other non-empty body without bodySHA256: Rejected
+        - Empty body: Validates the URL alone
 
         Args:
             event: AWS Lambda event dict
@@ -73,7 +74,11 @@ class TwilioSignatureValidator:
             # Form-encoded: parse body with blank values preserved
             validation_data = dict(parse_qsl(body, keep_blank_values=True))
         else:
-            # JSON or other: use body string
+            # A genuine Twilio JSON webhook signs a bodySHA256 query param; without it
+            # RequestValidator can't check the body, so fail closed.
+            if body and "bodySHA256" not in parse_qs(event.get("rawQueryString", "")):
+                logger.warning("Request body sent without a bodySHA256 query parameter")
+                return False
             validation_data = body
 
         is_valid: bool = bool(self.request_validator.validate(url, validation_data, signature))

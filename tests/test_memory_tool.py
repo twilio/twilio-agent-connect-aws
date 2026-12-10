@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from tac.models.session import ConversationSession
 
 from tac_aws.tools.strands import create_memory_tool
-
-if TYPE_CHECKING:
-    pass
 
 
 @pytest.fixture
@@ -36,118 +34,83 @@ def mock_memory_response() -> MagicMock:
     return response
 
 
+def _session(profile_id: str | None = "prof_123") -> ConversationSession:
+    return ConversationSession(conversation_id="conv_456", profile_id=profile_id, channel="SMS")
+
+
+async def _invoke_as_model(tool: Any, tool_input: dict[str, Any]) -> dict[str, Any]:
+    """Run the tool the way a Strands agent does when the model calls it."""
+    tool_use = {"toolUseId": "tool_1", "name": tool.tool_name, "input": tool_input}
+    result: dict[str, Any] = {}
+    async for event in tool.stream(tool_use, {}):
+        result = event
+    return result
+
+
 class TestMemoryTool:
     """Test suite for Strands memory tool."""
 
-    @pytest.mark.asyncio
-    async def test_create_memory_tool_returns_callable(self, mock_memory_client: MagicMock) -> None:
-        """Test that create_memory_tool returns a callable tool."""
-        tool = create_memory_tool(mock_memory_client)
+    def test_create_memory_tool_returns_callable(self, mock_memory_client: MagicMock) -> None:
+        tool = create_memory_tool(mock_memory_client, _session())
 
-        # Verify tool is callable
         assert callable(tool)
-
-        # Verify tool has expected attributes (Strands @tool decorator adds these)
-        assert hasattr(tool, "__name__")
         assert tool.__name__ == "retrieve_twilio_memory"
 
-    @pytest.mark.asyncio
-    async def test_memory_tool_basic_retrieval(
-        self, mock_memory_client: MagicMock, mock_memory_response: MagicMock
-    ) -> None:
-        """Test basic memory retrieval without optional parameters."""
-        mock_memory_client.retrieve_memory.return_value = mock_memory_response
+    def test_model_can_only_pass_query(self, mock_memory_client: MagicMock) -> None:
+        tool = create_memory_tool(mock_memory_client, _session())
 
-        tool = create_memory_tool(mock_memory_client)
-        result = await tool(profile_id="prof_123")
-
-        # Verify client was called correctly
-        mock_memory_client.retrieve_memory.assert_called_once_with(
-            profile_id="prof_123",
-            conversation_id=None,
-            query=None,
-        )
-
-        # Verify response was converted to dict
-        assert isinstance(result, dict)
-        assert result["profile_id"] == "prof_123"
-        assert "observations" in result
+        schema = tool.tool_spec["inputSchema"]["json"]
+        assert set(schema["properties"]) == {"query"}
 
     @pytest.mark.asyncio
-    async def test_memory_tool_with_conversation_id(
+    async def test_profile_from_model_is_ignored(
         self, mock_memory_client: MagicMock, mock_memory_response: MagicMock
     ) -> None:
-        """Test memory retrieval with conversation_id filter."""
         mock_memory_client.retrieve_memory.return_value = mock_memory_response
+        tool = create_memory_tool(mock_memory_client, _session("prof_123"))
 
-        tool = create_memory_tool(mock_memory_client)
-        result = await tool(profile_id="prof_123", conversation_id="conv_456")
-
-        # Verify client was called with conversation_id
-        mock_memory_client.retrieve_memory.assert_called_once_with(
-            profile_id="prof_123",
-            conversation_id="conv_456",
-            query=None,
+        result = await _invoke_as_model(
+            tool, {"query": "preferences", "profile_id": "prof_someone_else"}
         )
 
-        assert isinstance(result, dict)
+        assert result["tool_result"]["status"] == "success"
+        mock_memory_client.retrieve_memory.assert_called_once_with(
+            profile_id="prof_123", query="preferences"
+        )
 
     @pytest.mark.asyncio
     async def test_memory_tool_with_query(
         self, mock_memory_client: MagicMock, mock_memory_response: MagicMock
     ) -> None:
-        """Test memory retrieval with semantic search query."""
         mock_memory_client.retrieve_memory.return_value = mock_memory_response
 
-        tool = create_memory_tool(mock_memory_client)
-        result = await tool(
-            profile_id="prof_123",
-            query="Tell me about the user's programming preferences",
-        )
+        tool = create_memory_tool(mock_memory_client, _session())
+        result = await tool(query="Tell me about the user's programming preferences")
 
-        # Verify client was called with query
         mock_memory_client.retrieve_memory.assert_called_once_with(
             profile_id="prof_123",
-            conversation_id=None,
             query="Tell me about the user's programming preferences",
         )
-
-        assert isinstance(result, dict)
+        assert result["profile_id"] == "prof_123"
+        assert "observations" in result
 
     @pytest.mark.asyncio
-    async def test_memory_tool_with_all_parameters(
-        self, mock_memory_client: MagicMock, mock_memory_response: MagicMock
-    ) -> None:
-        """Test memory retrieval with all optional parameters."""
-        mock_memory_client.retrieve_memory.return_value = mock_memory_response
+    async def test_session_without_profile_is_rejected(self, mock_memory_client: MagicMock) -> None:
+        tool = create_memory_tool(mock_memory_client, _session(None))
 
-        tool = create_memory_tool(mock_memory_client)
-        result = await tool(
-            profile_id="prof_123",
-            conversation_id="conv_456",
-            query="programming preferences",
-        )
+        with pytest.raises(ValueError, match="no profile"):
+            await tool(query="anything")
 
-        # Verify client was called with all parameters
-        mock_memory_client.retrieve_memory.assert_called_once_with(
-            profile_id="prof_123",
-            conversation_id="conv_456",
-            query="programming preferences",
-        )
-
-        assert isinstance(result, dict)
+        mock_memory_client.retrieve_memory.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_memory_tool_error_handling(self, mock_memory_client: MagicMock) -> None:
-        """Test that tool properly handles and wraps errors."""
-        # Make client raise an error
         mock_memory_client.retrieve_memory.side_effect = Exception("Network error")
 
-        tool = create_memory_tool(mock_memory_client)
+        tool = create_memory_tool(mock_memory_client, _session())
 
-        # Verify tool raises ValueError with proper message
         with pytest.raises(ValueError) as exc_info:
-            await tool(profile_id="prof_123")
+            await tool(query="anything")
 
         assert "Failed to retrieve memory" in str(exc_info.value)
         assert "Network error" in str(exc_info.value)
@@ -156,39 +119,27 @@ class TestMemoryTool:
     async def test_memory_tool_model_dump_called_correctly(
         self, mock_memory_client: MagicMock, mock_memory_response: MagicMock
     ) -> None:
-        """Test that model_dump is called with correct parameters."""
         mock_memory_client.retrieve_memory.return_value = mock_memory_response
 
-        tool = create_memory_tool(mock_memory_client)
-        await tool(profile_id="prof_123")
+        tool = create_memory_tool(mock_memory_client, _session())
+        await tool(query="anything")
 
-        # Verify model_dump was called with correct flags
         mock_memory_response.model_dump.assert_called_once_with(by_alias=True, exclude_none=True)
 
     @pytest.mark.asyncio
-    async def test_multiple_memory_clients(self, mock_memory_response: MagicMock) -> None:
-        """Test that different tools use their respective memory clients."""
-        client1 = MagicMock()
-        client1.retrieve_memory = AsyncMock(return_value=mock_memory_response)
+    async def test_each_tool_reads_its_own_session_profile(
+        self, mock_memory_response: MagicMock
+    ) -> None:
+        client = MagicMock()
+        client.retrieve_memory = AsyncMock(return_value=mock_memory_response)
 
-        client2 = MagicMock()
-        client2.retrieve_memory = AsyncMock(return_value=mock_memory_response)
+        tool1 = create_memory_tool(client, _session("prof_1"))
+        tool2 = create_memory_tool(client, _session("prof_2"))
 
-        tool1 = create_memory_tool(client1)
-        tool2 = create_memory_tool(client2)
+        await tool1(query="q")
+        await tool2(query="q")
 
-        # Call each tool
-        await tool1(profile_id="prof_1")
-        await tool2(profile_id="prof_2")
-
-        # Verify each client was called with its respective profile
-        client1.retrieve_memory.assert_called_once_with(
-            profile_id="prof_1",
-            conversation_id=None,
-            query=None,
-        )
-        client2.retrieve_memory.assert_called_once_with(
-            profile_id="prof_2",
-            conversation_id=None,
-            query=None,
-        )
+        assert [c.kwargs["profile_id"] for c in client.retrieve_memory.call_args_list] == [
+            "prof_1",
+            "prof_2",
+        ]

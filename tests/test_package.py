@@ -105,9 +105,7 @@ class TestPackageImports:
 
         sig = inspect.signature(create_memory_tool)
 
-        # Should have one parameter: memory_client
-        assert len(sig.parameters) == 1
-        assert "memory_client" in sig.parameters
+        assert list(sig.parameters) == ["memory_client", "session"]
 
     def test_strands_connector_agent_factory_signature(self) -> None:
         """Test that agent_factory receives ConversationSession parameter."""
