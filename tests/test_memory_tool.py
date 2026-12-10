@@ -94,14 +94,11 @@ class TestMemoryTool:
         assert result["profile_id"] == "prof_123"
         assert "observations" in result
 
-    @pytest.mark.asyncio
-    async def test_session_without_profile_is_rejected(self, mock_memory_client: MagicMock) -> None:
-        tool = create_memory_tool(mock_memory_client, _session(None))
-
-        with pytest.raises(ValueError, match="no profile"):
-            await tool(query="anything")
-
-        mock_memory_client.retrieve_memory.assert_not_called()
+    @pytest.mark.parametrize("profile_id", [None, ""])
+    def test_session_without_profile_gets_no_tool(
+        self, mock_memory_client: MagicMock, profile_id: str | None
+    ) -> None:
+        assert create_memory_tool(mock_memory_client, _session(profile_id)) is None
 
     @pytest.mark.asyncio
     async def test_memory_tool_error_handling(self, mock_memory_client: MagicMock) -> None:
