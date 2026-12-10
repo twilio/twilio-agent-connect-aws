@@ -16,6 +16,8 @@ def create_memory_tool(memory_client: MemoryClient, session: ConversationSession
     The tool reads memories for the session's profile only. The model supplies the
     search query, never the profile, so a prompt can't reach another profile's
     memories. Create one tool per conversation, for example in a Strands agent factory.
+    A session without a profile has no memories to search, so this returns None and
+    the agent should be built without the tool.
 
     Uses the Strands @tool decorator pattern for automatic metadata extraction
     and proper tool registration.
@@ -25,7 +27,8 @@ def create_memory_tool(memory_client: MemoryClient, session: ConversationSession
         session: Current conversation session; its profile_id is the profile searched
 
     Returns:
-        DecoratedFunctionTool configured for memory retrieval
+        DecoratedFunctionTool configured for memory retrieval, or None if the session
+        has no profile_id
 
     Example:
         ```python
@@ -36,16 +39,19 @@ def create_memory_tool(memory_client: MemoryClient, session: ConversationSession
 
 
         def agent_factory(session: ConversationSession) -> Agent:
+            memory_tool = create_memory_tool(tac.conversation_memory_client, session)
             return Agent(
                 model="amazon.nova-pro-v1:0",
                 system_prompt="You are helpful.",
-                tools=[create_memory_tool(tac.conversation_memory_client, session)],
+                tools=[memory_tool] if memory_tool else [],
             )
         ```
     """
     from strands import tool
 
     profile_id = session.profile_id
+    if not profile_id:
+        return None
 
     @tool
     async def retrieve_twilio_memory(query: str) -> dict:
@@ -62,8 +68,6 @@ def create_memory_tool(memory_client: MemoryClient, session: ConversationSession
         Returns:
             Dictionary containing memory data with observations, summaries, sessions, and metadata
         """
-        if not profile_id:
-            raise ValueError("Failed to retrieve memory: this conversation has no profile")
         try:
             memory_response = await memory_client.retrieve_memory(
                 profile_id=profile_id,
