@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://twilio.github.io/twilio-agent-connect-aws/2.0.1/api/proxy/">
+        <link rel="canonical" href="https://twilio.github.io/twilio-agent-connect-aws/3.0.0/api/proxy/">
       
       
         <link rel="prev" href="../server/">
@@ -1749,7 +1749,8 @@ completion on a fresh event loop, since the Lambda handler is sync.</p>
 <ul>
 <li>Form-encoded: Parses body with blank values preserved</li>
 <li>JSON with bodySHA256: Validates using body string</li>
-<li>Other: Validates using body string</li>
+<li>Any other non-empty body without bodySHA256: Rejected</li>
+<li>Empty body: Validates the URL alone</li>
 </ul>
 
 

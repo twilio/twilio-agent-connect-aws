@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://twilio.github.io/twilio-agent-connect-aws/2.0.1/api/tools/">
+        <link rel="canonical" href="https://twilio.github.io/twilio-agent-connect-aws/3.0.0/api/tools/">
       
       
         <link rel="prev" href="../proxy/">
@@ -851,14 +851,16 @@
 
 
 <a href="#tac_aws.tools.create_memory_tool" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">create_memory_tool</span><span class="p">(</span><span class="n">memory_client</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="tac.context.memory.MemoryClient" href="https://twilio.github.io/twilio-agent-connect-python/latest/api/context/#tac.context.MemoryClient">MemoryClient</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="typing.Any">Any</span></span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">create_memory_tool</span><span class="p">(</span><span class="n">tac</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="tac.TAC" href="https://twilio.github.io/twilio-agent-connect-python/latest/api/core/#tac.core.TAC">TAC</a></span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="tac.models.session.ConversationSession" href="https://twilio.github.io/twilio-agent-connect-python/latest/api/models/#tac.models.ConversationSession">ConversationSession</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="typing.Any">Any</span></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
-        <p>Create a Strands tool for retrieving Twilio Memory data.</p>
-<p>This tool enables Strands agents to retrieve conversation memories, including
-observations, summaries, and session history from Twilio Memory Service.</p>
+        <p>Create a Strands tool for retrieving Twilio Memory data for one conversation.</p>
+<p>Wraps the core SDK's <code>tac.tools.create_memory_tool</code>, so the tool reads memories
+for the session's profile only. The model supplies the search query, never the
+profile, so a prompt can't reach another profile's memories. Create one tool per
+conversation, for example in a Strands agent factory.</p>
 <p>Uses the Strands @tool decorator pattern for automatic metadata extraction
 and proper tool registration.</p>
 
@@ -876,14 +878,30 @@ and proper tool registration.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>memory_client</code>
+                <code>tac</code>
             </td>
             <td>
-                  <code><a class="autorefs autorefs-external" title="tac.context.memory.MemoryClient" href="https://twilio.github.io/twilio-agent-connect-python/latest/api/context/#tac.context.MemoryClient">MemoryClient</a></code>
+                  <code><a class="autorefs autorefs-external" title="tac.TAC" href="https://twilio.github.io/twilio-agent-connect-python/latest/api/core/#tac.core.TAC">TAC</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Configured TAC MemoryClient instance</p>
+                <p>TAC instance; its conversation_memory_client does the retrieval</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>session</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-external" title="tac.models.session.ConversationSession" href="https://twilio.github.io/twilio-agent-connect-python/latest/api/models/#tac.models.ConversationSession">ConversationSession</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Current conversation session; its profile_id is the profile searched</p>
               </div>
             </td>
             <td>
@@ -909,7 +927,17 @@ and proper tool registration.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>DecoratedFunctionTool configured for memory retrieval</p>
+                <p>DecoratedFunctionTool configured for memory retrieval, or None if TAC has no</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="typing.Any">Any</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>memory client or the session has no profile_id</p>
               </div>
             </td>
           </tr>
@@ -923,14 +951,15 @@ and proper tool registration.</p>
 <span class="kn">from</span><span class="w"> </span><span class="nn">tac_aws.tools.strands</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_memory_tool</span>
 
 <span class="n">tac</span> <span class="o">=</span> <span class="n">TAC</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">TACConfig</span><span class="o">.</span><span class="n">from_env</span><span class="p">())</span>
-<span class="n">memory_tool</span> <span class="o">=</span> <span class="n">create_memory_tool</span><span class="p">(</span><span class="n">tac</span><span class="o">.</span><span class="n">memora_client</span><span class="p">)</span>
 
-<span class="c1"># Add to Strands agent</span>
-<span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span>
-    <span class="n">model</span><span class="o">=</span><span class="s2">&quot;amazon.nova-pro-v1:0&quot;</span><span class="p">,</span>
-    <span class="n">system_prompt</span><span class="o">=</span><span class="s2">&quot;You are helpful.&quot;</span><span class="p">,</span>
-    <span class="n">tools</span><span class="o">=</span><span class="p">[</span><span class="n">memory_tool</span><span class="p">],</span>
-<span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">agent_factory</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">ConversationSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Agent</span><span class="p">:</span>
+    <span class="n">memory_tool</span> <span class="o">=</span> <span class="n">create_memory_tool</span><span class="p">(</span><span class="n">tac</span><span class="p">,</span> <span class="n">session</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">Agent</span><span class="p">(</span>
+        <span class="n">model</span><span class="o">=</span><span class="s2">&quot;amazon.nova-pro-v1:0&quot;</span><span class="p">,</span>
+        <span class="n">system_prompt</span><span class="o">=</span><span class="s2">&quot;You are helpful.&quot;</span><span class="p">,</span>
+        <span class="n">tools</span><span class="o">=</span><span class="p">[</span><span class="n">memory_tool</span><span class="p">]</span> <span class="k">if</span> <span class="n">memory_tool</span> <span class="k">else</span> <span class="p">[],</span>
+    <span class="p">)</span>
 </code></pre></div>
 </details>
 

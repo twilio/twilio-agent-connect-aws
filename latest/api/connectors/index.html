@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://twilio.github.io/twilio-agent-connect-aws/2.0.1/api/connectors/">
+        <link rel="canonical" href="https://twilio.github.io/twilio-agent-connect-aws/3.0.0/api/connectors/">
       
       
         <link rel="prev" href="../..">
@@ -2645,8 +2645,9 @@ TWILIO_WHATSAPP_NUMBER enables WhatsApp</p>
     </div>
 
 </div><h2 id="channels">Channels<a class="headerlink" href="#channels" title="Permanent link">&para;</a></h2>
-<p>Every connector builds the same channel set — Voice, SMS, RCS, WhatsApp, and
-Chat — and routes responses through it. <code>connector.channels</code> exposes it.</p>
+<p>Every connector builds the same channel set — Voice, SMS, and Chat always, plus
+RCS and WhatsApp when their sender is configured — and routes responses through
+it. <code>connector.channels</code> exposes it.</p>
 
 
 <div class="doc doc-object doc-module">
