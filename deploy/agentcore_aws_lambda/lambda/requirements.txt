@@ -1,1 +1,1 @@
-twilio-agent-connect-aws[agentcore]>=2.0.1,<3
+twilio-agent-connect-aws[agentcore]>=3.0.0,<4
