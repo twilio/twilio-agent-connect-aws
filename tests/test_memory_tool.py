@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from tac.context.memory import MemoryClient
 from tac.models.session import ConversationSession
 
 from tac_aws.tools.strands import create_memory_tool
@@ -14,7 +15,7 @@ from tac_aws.tools.strands import create_memory_tool
 @pytest.fixture
 def mock_memory_client() -> MagicMock:
     """Create a mock MemoryClient."""
-    client = MagicMock()
+    client = MagicMock(spec=MemoryClient)
     client.retrieve_memory = AsyncMock()
     return client
 
@@ -34,6 +35,12 @@ def mock_memory_response() -> MagicMock:
     return response
 
 
+def _tac(memory_client: MagicMock | None) -> MagicMock:
+    tac = MagicMock()
+    tac.conversation_memory_client = memory_client
+    return tac
+
+
 def _session(profile_id: str | None = "prof_123") -> ConversationSession:
     return ConversationSession(conversation_id="conv_456", profile_id=profile_id, channel="SMS")
 
@@ -51,13 +58,13 @@ class TestMemoryTool:
     """Test suite for Strands memory tool."""
 
     def test_create_memory_tool_returns_callable(self, mock_memory_client: MagicMock) -> None:
-        tool = create_memory_tool(mock_memory_client, _session())
+        tool = create_memory_tool(_tac(mock_memory_client), _session())
 
         assert callable(tool)
         assert tool.__name__ == "retrieve_twilio_memory"
 
     def test_model_can_only_pass_query(self, mock_memory_client: MagicMock) -> None:
-        tool = create_memory_tool(mock_memory_client, _session())
+        tool = create_memory_tool(_tac(mock_memory_client), _session())
 
         schema = tool.tool_spec["inputSchema"]["json"]
         assert set(schema["properties"]) == {"query"}
@@ -67,7 +74,7 @@ class TestMemoryTool:
         self, mock_memory_client: MagicMock, mock_memory_response: MagicMock
     ) -> None:
         mock_memory_client.retrieve_memory.return_value = mock_memory_response
-        tool = create_memory_tool(mock_memory_client, _session("prof_123"))
+        tool = create_memory_tool(_tac(mock_memory_client), _session("prof_123"))
 
         result = await _invoke_as_model(
             tool, {"query": "preferences", "profile_id": "prof_someone_else"}
@@ -84,7 +91,7 @@ class TestMemoryTool:
     ) -> None:
         mock_memory_client.retrieve_memory.return_value = mock_memory_response
 
-        tool = create_memory_tool(mock_memory_client, _session())
+        tool = create_memory_tool(_tac(mock_memory_client), _session())
         result = await tool(query="Tell me about the user's programming preferences")
 
         mock_memory_client.retrieve_memory.assert_called_once_with(
@@ -98,13 +105,16 @@ class TestMemoryTool:
     def test_session_without_profile_gets_no_tool(
         self, mock_memory_client: MagicMock, profile_id: str | None
     ) -> None:
-        assert create_memory_tool(mock_memory_client, _session(profile_id)) is None
+        assert create_memory_tool(_tac(mock_memory_client), _session(profile_id)) is None
+
+    def test_tac_without_memory_client_gets_no_tool(self) -> None:
+        assert create_memory_tool(_tac(None), _session()) is None
 
     @pytest.mark.asyncio
     async def test_memory_tool_error_handling(self, mock_memory_client: MagicMock) -> None:
         mock_memory_client.retrieve_memory.side_effect = Exception("Network error")
 
-        tool = create_memory_tool(mock_memory_client, _session())
+        tool = create_memory_tool(_tac(mock_memory_client), _session())
 
         with pytest.raises(ValueError) as exc_info:
             await tool(query="anything")
@@ -118,7 +128,7 @@ class TestMemoryTool:
     ) -> None:
         mock_memory_client.retrieve_memory.return_value = mock_memory_response
 
-        tool = create_memory_tool(mock_memory_client, _session())
+        tool = create_memory_tool(_tac(mock_memory_client), _session())
         await tool(query="anything")
 
         mock_memory_response.model_dump.assert_called_once_with(by_alias=True, exclude_none=True)
@@ -127,11 +137,11 @@ class TestMemoryTool:
     async def test_each_tool_reads_its_own_session_profile(
         self, mock_memory_response: MagicMock
     ) -> None:
-        client = MagicMock()
+        client = MagicMock(spec=MemoryClient)
         client.retrieve_memory = AsyncMock(return_value=mock_memory_response)
 
-        tool1 = create_memory_tool(client, _session("prof_1"))
-        tool2 = create_memory_tool(client, _session("prof_2"))
+        tool1 = create_memory_tool(_tac(client), _session("prof_1"))
+        tool2 = create_memory_tool(_tac(client), _session("prof_2"))
 
         await tool1(query="q")
         await tool2(query="q")

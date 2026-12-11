@@ -1,34 +1,33 @@
-"""Strands tool for Twilio Memory retrieval using TAC MemoryClient."""
+"""Strands tool for Twilio Memory retrieval, wrapping the core TAC memory tool."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
-    from tac.context.memory import MemoryClient
+    from tac import TAC
     from tac.models.session import ConversationSession
 
 
-def create_memory_tool(memory_client: MemoryClient, session: ConversationSession) -> Any:
+def create_memory_tool(tac: TAC, session: ConversationSession) -> Any:
     """
     Create a Strands tool for retrieving Twilio Memory data for one conversation.
 
-    The tool reads memories for the session's profile only. The model supplies the
-    search query, never the profile, so a prompt can't reach another profile's
-    memories. Create one tool per conversation, for example in a Strands agent factory.
-    A session without a profile has no memories to search, so this returns None and
-    the agent should be built without the tool.
+    Wraps the core SDK's ``tac.tools.create_memory_tool``, so the tool reads memories
+    for the session's profile only. The model supplies the search query, never the
+    profile, so a prompt can't reach another profile's memories. Create one tool per
+    conversation, for example in a Strands agent factory.
 
     Uses the Strands @tool decorator pattern for automatic metadata extraction
     and proper tool registration.
 
     Args:
-        memory_client: Configured TAC MemoryClient instance
+        tac: TAC instance; its conversation_memory_client does the retrieval
         session: Current conversation session; its profile_id is the profile searched
 
     Returns:
-        DecoratedFunctionTool configured for memory retrieval, or None if the session
-        has no profile_id
+        DecoratedFunctionTool configured for memory retrieval, or None if TAC has no
+        memory client or the session has no profile_id
 
     Example:
         ```python
@@ -39,7 +38,7 @@ def create_memory_tool(memory_client: MemoryClient, session: ConversationSession
 
 
         def agent_factory(session: ConversationSession) -> Agent:
-            memory_tool = create_memory_tool(tac.conversation_memory_client, session)
+            memory_tool = create_memory_tool(tac, session)
             return Agent(
                 model="amazon.nova-pro-v1:0",
                 system_prompt="You are helpful.",
@@ -47,11 +46,14 @@ def create_memory_tool(memory_client: MemoryClient, session: ConversationSession
             )
         ```
     """
-    from strands import tool
-
-    profile_id = session.profile_id
-    if not profile_id:
+    memory_client = tac.conversation_memory_client
+    if memory_client is None or not session.profile_id:
         return None
+
+    from strands import tool
+    from tac.tools import create_memory_tool as create_core_memory_tool
+
+    core_tool = create_core_memory_tool(memory_client, session)
 
     @tool
     async def retrieve_twilio_memory(query: str) -> dict:
@@ -69,14 +71,7 @@ def create_memory_tool(memory_client: MemoryClient, session: ConversationSession
             Dictionary containing memory data with observations, summaries, sessions, and metadata
         """
         try:
-            memory_response = await memory_client.retrieve_memory(
-                profile_id=profile_id,
-                query=query,
-            )
-
-            # Convert response to dict and return (Strands will handle serialization)
-            return memory_response.model_dump(by_alias=True, exclude_none=True)
-
+            return cast(dict[str, Any], await core_tool(query=query))
         except Exception as e:
             # Raise exception - Strands decorator will handle error formatting
             raise ValueError(f"Failed to retrieve memory: {str(e)}") from e
