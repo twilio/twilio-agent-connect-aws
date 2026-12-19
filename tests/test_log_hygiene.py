@@ -333,6 +333,7 @@ async def test_aws_server_logs_through_tac_logger(
     from tac_aws.server.middleware import ALBForwardedHeadersMiddleware
 
     mock_tac.config.voice_public_domain = "example.ngrok.app"
+    mock_tac.config.voice_websocket_path = "/ws"
     TACAWSFastAPIServer(tac=mock_tac)
     middleware = ALBForwardedHeadersMiddleware(AsyncMock(), "example.ngrok.app")
     await middleware({"type": "http", "headers": []}, AsyncMock(), AsyncMock())
