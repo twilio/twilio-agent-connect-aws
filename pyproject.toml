@@ -1,6 +1,6 @@
 [project]
 name = "twilio-agent-connect-aws"
-version = "3.0.0"
+version = "3.1.0"
 description = "AWS integrations for Twilio Agent Connect (TAC) - adapters and servers for AWS agent runtimes"
 readme = "README.md"
 requires-python = ">=3.11"
