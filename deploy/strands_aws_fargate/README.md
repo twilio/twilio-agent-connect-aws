@@ -112,7 +112,7 @@ graph TB
 
 - AWS CLI configured with appropriate credentials
 - Docker installed
-- Python 3.10+ with `uv` package manager
+- Python 3.11+ with `uv` package manager
 - AWS ECR repository (to store your Docker image)
 - HTTPS endpoint (choose one):
   - **ngrok** - For testing and development

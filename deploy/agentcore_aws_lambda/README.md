@@ -59,7 +59,7 @@ graph TB
 
 - **[AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)** - Command-line tool for AWS
 - **[Node.js 24+](https://nodejs.org/)** - For CDK infrastructure
-- **[Python 3.10+](https://www.python.org/downloads/)** - For agent code
+- **[Python 3.11+](https://www.python.org/downloads/)** - For agent code
 - **[uv](https://docs.astral.sh/uv/getting-started/installation/)** - Python package manager
 - **[Docker](https://docs.docker.com/get-docker/)** - For Lambda packaging (must be running)
 
