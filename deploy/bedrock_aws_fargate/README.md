@@ -116,7 +116,7 @@ graph TB
 ### Prerequisites
 
 - AWS CLI configured with appropriate credentials
-- Python 3.10+ (Python 3.13 recommended)
+- Python 3.11+ (Python 3.13 recommended)
 - Docker installed
 - AWS account with:
   - Bedrock Agent already deployed

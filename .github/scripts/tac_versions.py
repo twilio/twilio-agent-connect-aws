@@ -18,10 +18,10 @@ import json
 import os
 import re
 import sys
+import tomllib
 import urllib.parse
 import urllib.request
 
-import tomllib
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.version import InvalidVersion, Version

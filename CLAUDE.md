@@ -68,7 +68,7 @@ docs/                                    # MkDocs sources for the published API 
 
 ## Code Conventions
 
-- **Python 3.10+**: `requires-python` is `>=3.10`. Use modern syntax (`str | None`, `list[str]`) with `from __future__ import annotations`.
+- **Python 3.11+**: `requires-python` is `>=3.11`. Use modern syntax (`str | None`, `list[str]`) with `from __future__ import annotations`.
 - **mypy**: `disallow_untyped_defs` and `disallow_incomplete_defs` are on, so every function needs full type hints. Guard boto3 and Strands type-only imports with `TYPE_CHECKING`.
 - **ruff**: Line length 100, rule sets `E W F I B C4 UP N`, isort ordering with `tac_aws` as first-party.
 - **Imports from TAC**: Always import from the `tac` package; never copy or re-export TAC classes from `tac_aws`.
@@ -79,7 +79,7 @@ docs/                                    # MkDocs sources for the published API 
 
 ```toml
 dependencies = [
-    "twilio-agent-connect>=2.7.0,<3",
+    "twilio-agent-connect>=2.8.0,<3",
 ]
 ```
 

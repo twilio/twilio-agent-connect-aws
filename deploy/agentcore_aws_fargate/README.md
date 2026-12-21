@@ -122,7 +122,7 @@ graph TB
 **Part 1 - Agent Deployment:**
 
 - AWS CLI configured with appropriate credentials
-- Python 3.10+ (Python 3.13 recommended)
+- Python 3.11+ (Python 3.13 recommended)
 - pip or uv package manager
 - AWS account with:
   - Bedrock model access (Amazon Nova Pro)
