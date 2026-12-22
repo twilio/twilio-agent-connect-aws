@@ -36,9 +36,12 @@ from urllib.parse import parse_qs
 
 import boto3
 from bedrock_agentcore.runtime import AgentCoreRuntimeClient
+from tac import mask_phone
 from tac.channels.voice import generate_twiml
+from tac.channels.voice.provider import is_unconfigured_dialed_number
 from tac.core.logging import get_logger
 from tac.models.voice import TwiMLOptions, TwiMLRequest
+from twilio.twiml.voice_response import VoiceResponse
 
 from tac_aws._errors import describe_error, traceback_is_safe
 
@@ -71,12 +74,21 @@ class AgentCoreLambdaProxy:
     Only fields a layer explicitly sets override lower layers, so setting a
     greeting doesn't drop the presigned WebSocket URL.
 
+    **Dialed-number allowlist**: with `phone_numbers` set, a call whose dialed
+    number (`To`) is a phone number outside it is answered with `<Reject/>`,
+    as the TAC voice channel does. SIP (`sip:`) and Twilio Client (`client:`)
+    calls are not checked. Without `phone_numbers` every call that reaches the
+    webhook is bridged to the agent, so set it whenever another number in the
+    account could point at this webhook.
+
     Attributes:
         agentcore_runtime_arn: ARN of the AgentCore runtime
         conversation_configuration_id: Twilio Conversation Configuration ID
         signature_validator: TwilioSignatureValidator instance
         aws_region: AWS region for clients
         twiml_options: Static TwiMLOptions applied to every inbound call
+        phone_numbers: Phone numbers inbound calls may be dialed to (empty
+            means no check)
 
     Example:
         ```python
@@ -87,6 +99,8 @@ class AgentCoreLambdaProxy:
             agentcore_runtime_arn=RUNTIME_ARN,
             conversation_configuration_id=CONFIG_ID,
             twilio_auth_token=AUTH_TOKEN,
+            # Reject calls dialed to any other number
+            phone_numbers=["+15551234567"],
             # Applies to every call
             twiml_options=TwiMLOptions(
                 welcome_greeting="Hi! How can I help?",
@@ -116,6 +130,7 @@ class AgentCoreLambdaProxy:
         twilio_auth_token: str,
         aws_region: str | None = None,
         twiml_options: TwiMLOptions | dict[str, Any] | None = None,
+        phone_numbers: list[str] | None = None,
     ) -> None:
         """Initialize AgentCore Lambda proxy.
 
@@ -129,6 +144,11 @@ class AgentCoreLambdaProxy:
                 inbound call — welcome greeting, voice, language, interruption
                 behavior, and so on. Per-call overrides go through
                 `on_inbound_call_twiml`.
+            phone_numbers: The agent's phone numbers. A call dialed to a phone
+                number outside this list is answered with `<Reject/>` instead
+                of being bridged to the agent. Leave it unset only when no
+                other number in the account can reach this webhook: without
+                it, no dialed number is checked.
 
         Raises:
             ValueError: If AWS region cannot be determined
@@ -140,6 +160,13 @@ class AgentCoreLambdaProxy:
             TwiMLOptions(**twiml_options) if isinstance(twiml_options, dict) else twiml_options
         )
         self._on_inbound_call_twiml: InboundCallTwiMLHandler | None = None
+        self.phone_numbers = [n.strip() for n in phone_numbers or [] if n and n.strip()]
+        if not self.phone_numbers:
+            logger.warning(
+                "AgentCoreLambdaProxy has no phone_numbers: inbound calls to any number "
+                "routed to this webhook are bridged to the agent. Set phone_numbers to "
+                "reject calls to other numbers."
+            )
 
         # Resolve AWS region: explicit parameter > AWS_REGION env var > boto3 session
         self.aws_region = aws_region or os.environ.get("AWS_REGION") or boto3.Session().region_name
@@ -233,6 +260,21 @@ class AgentCoreLambdaProxy:
                     "statusCode": 400,
                     "headers": {"Content-Type": "application/json"},
                     "body": json.dumps({"error": "Missing CallSid parameter"}),
+                }
+
+            dialed = twiml_request.to_number
+            if self.phone_numbers and is_unconfigured_dialed_number(dialed, self.phone_numbers):
+                logger.error(
+                    "Rejected inbound call to a number not in the configured phone_numbers",
+                    call_sid=call_sid,
+                    dialed=mask_phone(dialed),
+                )
+                rejection = VoiceResponse()
+                rejection.reject()
+                return {
+                    "statusCode": 200,
+                    "headers": {"Content-Type": "application/xml"},
+                    "body": str(rejection),
                 }
 
             websocket_url = self.agentcore_runtime_client.generate_presigned_url(

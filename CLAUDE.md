@@ -120,7 +120,7 @@ Connectors combine agent runtime integration with channel management. Each one:
 
 ### Proxy (Lambda)
 
-**AgentCoreLambdaProxy**: Routes Twilio webhooks to AgentCore runtime. Handles signature validation, voice TwiML generation, and webhook forwarding. Exposes TAC's ConversationRelay TwiML customization for Lambda deployments (no `VoiceChannel` exists there): static `twiml_options=TwiMLOptions(...)` plus a per-call `on_inbound_call_twiml(...)` customizer, merged over the presigned `websocket_url` and `conversation_configuration` defaults.
+**AgentCoreLambdaProxy**: Routes Twilio webhooks to AgentCore runtime. Handles signature validation, voice TwiML generation, and webhook forwarding. Exposes TAC's ConversationRelay TwiML customization for Lambda deployments (no `VoiceChannel` exists there): static `twiml_options=TwiMLOptions(...)` plus a per-call `on_inbound_call_twiml(...)` customizer, merged over the presigned `websocket_url` and `conversation_configuration` defaults. With `phone_numbers=[...]` it answers a call whose dialed number (`To`) is a phone number outside that list with `<Reject/>`, matching TAC's `VoiceChannel` allowlist (SIP and `client:` calls are not checked); without it no dialed number is checked and the proxy logs a warning at construction.
 
 **TwilioSignatureValidator**: Webhook signature validation for Lambda events (form-encoded and JSON).
 
@@ -194,6 +194,7 @@ proxy = AgentCoreLambdaProxy(
     agentcore_runtime_arn=os.environ["AGENTCORE_RUNTIME_ARN"],
     conversation_configuration_id=os.environ["TWILIO_CONVERSATION_CONFIGURATION_ID"],
     twilio_auth_token=credentials["TWILIO_AUTH_TOKEN"],
+    phone_numbers=[os.environ["TWILIO_PHONE_NUMBER"]],
 )
 
 lambda_handler = proxy.lambda_handler
