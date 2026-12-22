@@ -352,3 +352,8 @@ class TestAgentCoreLambdaProxyPhoneNumberAllowlist:
 
         assert proxy.phone_numbers == [AGENT_NUMBER]
         assert "<Reject" in proxy.lambda_handler(_voice_event_to("+15559998888"), None)["body"]
+
+    def test_bare_string_is_refused(self):
+        """A str would be iterated character by character and reject every call."""
+        with pytest.raises(TypeError, match="phone_numbers must be a list"):
+            _twiml_proxy(phone_numbers=AGENT_NUMBER)

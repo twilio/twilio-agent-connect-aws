@@ -194,6 +194,8 @@ proxy = AgentCoreLambdaProxy(
     agentcore_runtime_arn=os.environ["AGENTCORE_RUNTIME_ARN"],
     conversation_configuration_id=os.environ["TWILIO_CONVERSATION_CONFIGURATION_ID"],
     twilio_auth_token=credentials["TWILIO_AUTH_TOKEN"],
+    # The agent's number. The deploy example's Lambda doesn't set
+    # TWILIO_PHONE_NUMBER yet: add it to the function's environment first.
     phone_numbers=[os.environ["TWILIO_PHONE_NUMBER"]],
 )
 

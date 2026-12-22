@@ -151,8 +151,15 @@ class AgentCoreLambdaProxy:
                 it, no dialed number is checked.
 
         Raises:
+            TypeError: If `phone_numbers` is a single string instead of a list
             ValueError: If AWS region cannot be determined
         """
+        if isinstance(phone_numbers, str):
+            # Iterating a str would split it into characters and reject every call.
+            raise TypeError(
+                "phone_numbers must be a list of phone numbers, not a str; "
+                "wrap a single number in a list"
+            )
         self.agentcore_runtime_arn = agentcore_runtime_arn
         self.conversation_configuration_id = conversation_configuration_id
         self.signature_validator = TwilioSignatureValidator(twilio_auth_token)
