@@ -353,6 +353,21 @@ class TestAgentCoreLambdaProxyPhoneNumberAllowlist:
         assert proxy.phone_numbers == [AGENT_NUMBER]
         assert "<Reject" in proxy.lambda_handler(_voice_event_to("+15559998888"), None)["body"]
 
+    @pytest.mark.parametrize("phone_numbers", [[], [""], ["  "]])
+    def test_list_with_no_numbers_rejects_every_phone_call(self, phone_numbers):
+        """A blank env var must not turn the check off; VoiceChannel rejects here too."""
+        proxy = _twiml_proxy(phone_numbers=phone_numbers)
+
+        assert proxy.phone_numbers == []
+        assert "<Reject" in proxy.lambda_handler(_voice_event_to(AGENT_NUMBER), None)["body"]
+        proxy.agentcore_runtime_client.generate_presigned_url.assert_not_called()
+
+    def test_list_with_no_numbers_still_connects_sip(self):
+        proxy = _twiml_proxy(phone_numbers=[""])
+
+        body = proxy.lambda_handler(_voice_event_to("sip:agent@example.sip.twilio.com"), None)
+        assert "<ConversationRelay" in body["body"]
+
     def test_bare_string_is_refused(self):
         """A str would be iterated character by character and reject every call."""
         with pytest.raises(TypeError, match="phone_numbers must be a list"):
