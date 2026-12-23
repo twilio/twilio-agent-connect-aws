@@ -67,6 +67,7 @@ async function main() {
     agentCoreRuntimeArn: agentCoreStack.runtimeArn,
     twilioSecret: secretsStack.twilioSecret,
     twilioConversationConfigurationId: envConfig.twilioConversationConfigurationId,
+    twilioPhoneNumber: envConfig.twilioPhoneNumber,
     env: {
       account: envConfig.awsAccountId,
       region: envConfig.awsRegion,
