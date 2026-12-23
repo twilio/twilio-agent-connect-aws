@@ -286,3 +286,89 @@ class TestAgentCoreLambdaProxyTwiML:
         event = {**VOICE_EVENT, "body": "From=%2B15551234567"}
 
         assert proxy.lambda_handler(event, None)["statusCode"] == 400
+
+
+AGENT_NUMBER = "+15550001111"
+
+
+def _voice_event_to(to: str) -> dict:
+    from urllib.parse import quote
+
+    return {**VOICE_EVENT, "body": f"{VOICE_EVENT['body']}&To={quote(to, safe='')}"}
+
+
+class TestAgentCoreLambdaProxyPhoneNumberAllowlist:
+    """Calls dialed to a number outside `phone_numbers` get <Reject/>, as in TAC's VoiceChannel."""
+
+    def test_unconfigured_dialed_number_is_rejected(self):
+        proxy = _twiml_proxy(phone_numbers=[AGENT_NUMBER])
+
+        response = proxy.lambda_handler(_voice_event_to("+15559998888"), None)
+
+        assert response["statusCode"] == 200
+        assert response["headers"]["Content-Type"] == "application/xml"
+        assert "<Reject" in response["body"]
+        assert "ConversationRelay" not in response["body"]
+        proxy.agentcore_runtime_client.generate_presigned_url.assert_not_called()
+
+    def test_configured_dialed_number_is_connected(self):
+        proxy = _twiml_proxy(phone_numbers=["+15557776666", AGENT_NUMBER])
+
+        body = proxy.lambda_handler(_voice_event_to(AGENT_NUMBER), None)["body"]
+
+        assert "<ConversationRelay" in body
+        assert "<Reject" not in body
+
+    def test_rejection_runs_before_the_customizer(self):
+        from tac.models.voice import TwiMLOptions, TwiMLRequest
+
+        calls: list[TwiMLRequest] = []
+
+        def customize(req: TwiMLRequest) -> TwiMLOptions:
+            calls.append(req)
+            return TwiMLOptions()
+
+        proxy = _twiml_proxy(phone_numbers=[AGENT_NUMBER])
+        proxy.on_inbound_call_twiml(customize)
+
+        assert "<Reject" in proxy.lambda_handler(_voice_event_to("+15559998888"), None)["body"]
+        assert calls == []
+
+    @pytest.mark.parametrize("to", ["sip:agent@example.sip.twilio.com", "client:agent"])
+    def test_sip_and_client_calls_are_not_checked(self, to):
+        proxy = _twiml_proxy(phone_numbers=[AGENT_NUMBER])
+
+        assert "<ConversationRelay" in proxy.lambda_handler(_voice_event_to(to), None)["body"]
+
+    def test_without_phone_numbers_no_number_is_checked(self):
+        proxy = _twiml_proxy()
+
+        body = proxy.lambda_handler(_voice_event_to("+15559998888"), None)["body"]
+
+        assert "<ConversationRelay" in body
+
+    def test_blank_entries_are_ignored(self):
+        proxy = _twiml_proxy(phone_numbers=[f" {AGENT_NUMBER} ", ""])
+
+        assert proxy.phone_numbers == [AGENT_NUMBER]
+        assert "<Reject" in proxy.lambda_handler(_voice_event_to("+15559998888"), None)["body"]
+
+    @pytest.mark.parametrize("phone_numbers", [[], [""], ["  "]])
+    def test_list_with_no_numbers_rejects_every_phone_call(self, phone_numbers):
+        """A blank env var must not turn the check off; VoiceChannel rejects here too."""
+        proxy = _twiml_proxy(phone_numbers=phone_numbers)
+
+        assert proxy.phone_numbers == []
+        assert "<Reject" in proxy.lambda_handler(_voice_event_to(AGENT_NUMBER), None)["body"]
+        proxy.agentcore_runtime_client.generate_presigned_url.assert_not_called()
+
+    def test_list_with_no_numbers_still_connects_sip(self):
+        proxy = _twiml_proxy(phone_numbers=[""])
+
+        body = proxy.lambda_handler(_voice_event_to("sip:agent@example.sip.twilio.com"), None)
+        assert "<ConversationRelay" in body["body"]
+
+    def test_bare_string_is_refused(self):
+        """A str would be iterated character by character and reject every call."""
+        with pytest.raises(TypeError, match="phone_numbers must be a list"):
+            _twiml_proxy(phone_numbers=AGENT_NUMBER)

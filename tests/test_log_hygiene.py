@@ -341,3 +341,17 @@ async def test_aws_server_logs_through_tac_logger(
     names = {r.name for r in tac_logs.records if "ALBForwardedHeaders" in r.getMessage()}
     names |= {r.name for r in tac_logs.records if "X-Forwarded" in r.getMessage()}
     assert names == {"tac.tac_aws.server.fastapi_server", "tac.tac_aws.server.middleware"}
+
+
+def test_rejected_twiml_logs_no_dialed_number(tac_logs: pytest.LogCaptureFixture) -> None:
+    from urllib.parse import urlencode
+
+    proxy = _lambda_proxy(phone_numbers=["+15550001111"])
+    form = {"CallSid": "CA123", "From": "+15550002222", "To": PHONE}
+    event = {"headers": {}, "rawPath": "/twiml", "body": urlencode(form)}
+
+    assert "<Reject" in proxy.lambda_handler(event, None)["body"]
+
+    logged = _logged(tac_logs)
+    assert "Rejected inbound call" in logged
+    assert PHONE not in logged
