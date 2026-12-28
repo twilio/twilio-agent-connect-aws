@@ -9,6 +9,7 @@ export interface LambdaStackProps extends cdk.StackProps {
   agentCoreRuntimeArn: string;
   twilioSecret: secretsmanager.ISecret;
   twilioConversationConfigurationId: string;
+  twilioPhoneNumber: string;
 }
 
 export class LambdaStack extends cdk.Stack {
@@ -27,6 +28,7 @@ export class LambdaStack extends cdk.Stack {
         AGENTCORE_RUNTIME_ARN: props.agentCoreRuntimeArn,
         TWILIO_SECRET_ARN: props.twilioSecret.secretArn,
         TWILIO_CONVERSATION_CONFIGURATION_ID: props.twilioConversationConfigurationId,
+        TWILIO_PHONE_NUMBER: props.twilioPhoneNumber,
       },
     });
 

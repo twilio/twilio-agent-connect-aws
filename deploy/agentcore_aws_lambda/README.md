@@ -185,6 +185,7 @@ TWILIO_CONVERSATION_CONFIGURATION_ID=WRxxxx
 
 - Credentials (Account SID, Auth Token, API Key, API Secret) are stored in AWS Secrets Manager
 - Configuration (Phone Number, Conversation Configuration ID) are passed as environment variables during deployment
+- The Lambda rejects voice calls dialed to any number other than `TWILIO_PHONE_NUMBER`, so numbers that route to its webhook can't reach the agent
 
 ### 2. Bootstrap CDK (One-Time Setup)
 
