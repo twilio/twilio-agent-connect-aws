@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from tac import TAC, TACConfig
 
 from tac_aws.connectors import StrandsConnector
 from tac_aws.connectors.channels import ConnectorChannels
@@ -50,7 +51,7 @@ def _with_senders(tac: MagicMock) -> MagicMock:
 class TestChannelCreation:
     """Which channels get created, and which stay off."""
 
-    def test_voice_sms_and_chat_always_created(
+    def test_voice_sms_and_chat_created_by_default(
         self, mock_tac: MagicMock, channel_classes: dict[str, MagicMock]
     ) -> None:
         channels = ConnectorChannels(mock_tac)
@@ -89,6 +90,37 @@ class TestChannelCreation:
 
         assert channels.whatsapp is None
         channel_classes["WhatsAppChannel"].assert_not_called()
+
+    def test_relay_only_mode_creates_voice_alone(
+        self, mock_tac: MagicMock, channel_classes: dict[str, MagicMock]
+    ) -> None:
+        mock_tac.is_orchestrator_enabled.return_value = False
+
+        channels = ConnectorChannels(_with_senders(mock_tac), sms_config={"memory_mode": "never"})
+
+        assert channels.voice is channel_classes["VoiceChannel"].return_value
+        assert channels.sms is None
+        assert channels.rcs is None
+        assert channels.whatsapp is None
+        assert channels.chat is None
+        assert channels.messaging == []
+
+    def test_connector_builds_with_a_relay_only_tac(self, mock_agent_factory: MagicMock) -> None:
+        """The real TAC channels, which raise without Conversation Orchestrator."""
+        tac = TAC(
+            config=TACConfig(
+                account_sid="ACtest123",
+                auth_token="test_token",
+                api_key="SKtest123",
+                api_secret="test_api_secret",
+                phone_number="+15551234567",
+            )
+        )
+
+        connector = StrandsConnector(tac=tac, agent_factory=mock_agent_factory)
+
+        assert connector.voice is not None
+        assert connector.channels.messaging == []
 
     def test_all_channels_available(
         self, mock_tac: MagicMock, channel_classes: dict[str, MagicMock]

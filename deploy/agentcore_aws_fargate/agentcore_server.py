@@ -130,7 +130,7 @@ connector = BedrockAgentCoreConnector(
 
 # Create server
 server = TACAWSFastAPIServer(
-    tac=tac, voice_channel=connector.voice, messaging_channels=[connector.sms]
+    tac=tac, voice_channel=connector.voice, messaging_channels=connector.channels.messaging
 )
 
 if __name__ == "__main__":

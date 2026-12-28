@@ -171,7 +171,7 @@ def create_agent(context: ConversationSession) -> Agent:
     )
 
 connector = StrandsConnector(tac=tac, agent_factory=create_agent)
-server = TACFastAPIServer(tac=tac, voice_channel=connector.voice, messaging_channels=[connector.sms])
+server = TACFastAPIServer(tac=tac, voice_channel=connector.voice, messaging_channels=connector.channels.messaging)
 server.start()
 ```
 
