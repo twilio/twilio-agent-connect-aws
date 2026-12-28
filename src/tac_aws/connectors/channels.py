@@ -36,12 +36,20 @@ _SENDER_HINTS = {
 }
 """The env var that turns on each sender-gated channel, for the routing error."""
 
+_ORCHESTRATOR_HINT = (
+    " Messaging channels need Conversation Orchestrator: set "
+    "TWILIO_CONVERSATION_CONFIGURATION_ID to enable them."
+)
+"""What turns on the messaging channels in ConversationRelay-only mode."""
+
 
 class ConnectorChannels:
     """The TAC channels a connector owns, and the routing between them.
 
-    Voice, SMS, and Chat are always created. RCS and WhatsApp are created only
-    when their Twilio sender is configured — `TWILIO_RCS_SENDER_ID` /
+    Voice is always created. The messaging channels are created only when TAC is
+    configured with Conversation Orchestrator (`TWILIO_CONVERSATION_CONFIGURATION_ID`),
+    which they send through, so a ConversationRelay-only connector has voice
+    alone. RCS and WhatsApp also need their Twilio sender — `TWILIO_RCS_SENDER_ID` /
     `TACConfig.rcs_sender_id` for RCS, `TWILIO_WHATSAPP_NUMBER` /
     `TACConfig.whatsapp_number` for WhatsApp — because `RCSChannel` and
     `WhatsAppChannel` raise `ValueError` at construction without one. The
@@ -50,10 +58,11 @@ class ConnectorChannels:
 
     Attributes:
         voice: `VoiceChannel` for voice conversations
-        sms: `SMSChannel` for SMS conversations
-        chat: `ChatChannel` for web chat conversations
-        rcs: `RCSChannel`, or None when no RCS sender ID is configured
-        whatsapp: `WhatsAppChannel`, or None when no WhatsApp number is configured
+        sms: `SMSChannel`, or None without Conversation Orchestrator
+        chat: `ChatChannel`, or None without Conversation Orchestrator
+        rcs: `RCSChannel`, or None without Conversation Orchestrator or an RCS sender ID
+        whatsapp: `WhatsAppChannel`, or None without Conversation Orchestrator or a
+            WhatsApp number
         messaging: Every available messaging channel, ready to hand to a server as
             `messaging_channels=...`
 
@@ -84,13 +93,21 @@ class ConnectorChannels:
         chat_config: ChatChannelConfig | dict[str, Any] | None = None,
     ) -> None:
         self.voice = VoiceChannel(tac=tac, config=voice_config)
-        self.sms = SMSChannel(tac=tac, config=sms_config)
-        self.chat = ChatChannel(tac=tac, config=chat_config)
-        # RCS and WhatsApp follow their Twilio sender: the TAC channel requires
-        # one at construction, so without it there is nothing to build.
-        self.rcs = RCSChannel(tac=tac, config=rcs_config) if tac.config.rcs_sender_id else None
+        # Every messaging channel requires Conversation Orchestrator at
+        # construction, so in ConversationRelay-only mode there is nothing to build.
+        self._orchestrated = tac.is_orchestrator_enabled()
+        self.sms = SMSChannel(tac=tac, config=sms_config) if self._orchestrated else None
+        self.chat = ChatChannel(tac=tac, config=chat_config) if self._orchestrated else None
+        # RCS and WhatsApp follow their Twilio sender too, for the same reason.
+        self.rcs = (
+            RCSChannel(tac=tac, config=rcs_config)
+            if self._orchestrated and tac.config.rcs_sender_id
+            else None
+        )
         self.whatsapp = (
-            WhatsAppChannel(tac=tac, config=whatsapp_config) if tac.config.whatsapp_number else None
+            WhatsAppChannel(tac=tac, config=whatsapp_config)
+            if self._orchestrated and tac.config.whatsapp_number
+            else None
         )
 
         self.messaging: list[MessagingChannel] = [
@@ -140,7 +157,9 @@ class ConnectorChannels:
         """
         channel = self.get(context.channel)
         if channel is None:
-            hint = _SENDER_HINTS.get(context.channel, "")
+            hint = (
+                _SENDER_HINTS.get(context.channel, "") if self._orchestrated else _ORCHESTRATOR_HINT
+            )
             logger.error(
                 f"No channel handler for {context.channel}. "
                 f"Available: {', '.join(self._by_name) or 'none'}.{hint}",

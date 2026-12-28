@@ -54,8 +54,8 @@ class StrandsConnector:
         channels: The full `ConnectorChannels` set. `channels.messaging` is the
             list to hand a server as `messaging_channels=`.
         voice: VoiceChannel instance for voice conversations
-        sms: SMSChannel instance for SMS conversations
-        chat: ChatChannel instance for web chat conversations
+        sms: SMSChannel, or None without Conversation Orchestrator
+        chat: ChatChannel, or None without Conversation Orchestrator
         rcs: RCSChannel, or None when no RCS sender ID is configured
         whatsapp: WhatsAppChannel, or None when no WhatsApp number is configured
 
